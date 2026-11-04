@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saham ID - Investment Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="Saham_ID">
+
+  <div class="app-container">
+    <header class="main-header">
+      <h1>PORTOFOLIO SAHAM INDONESIA</h1>
+      <p class="subtitle">Khusus Saham IHSG / IDX (BBCA, TLKM, BMRI, dll)</p>
+    </header>
+
+    <!-- NAVBAR NAVIGATION -->
+    <nav class="navbar">
+      <a href="index.html" class="nav-link">Global Dashboard</a>
+      <a href="saham-id.html" class="nav-link active">Saham ID</a>
+      <a href="saham-us.html" class="nav-link">Saham US</a>
+      <a href="crypto-bluechip.html" class="nav-link">Crypto Bluechip</a>
+      <a href="crypto-altcoin.html" class="nav-link">Crypto Altcoin</a>
+      <a href="lainnya.html" class="nav-link">Lainnya</a>
+    </nav>
+
+    <!-- METRICS OVERVIEW (KARTU KE-3 GANTI JADI HASIL UNTUNG / RUGI) -->
+    <section class="overview-grid">
+      <div class="card metric-card hero-card">
+        <span class="card-label">TOTAL MODAL SAHAM ID</span>
+        <h2 id="globalTotalModal">Rp 0</h2>
+        <p class="card-desc">Akumulasi modal setoran</p>
+      </div>
+      <div class="card metric-card">
+        <span class="card-label">JUMLAH EMITEN</span>
+        <h3 id="totalJumlahAset">0</h3>
+        <p class="card-desc">Saham aktif dimiliki</p>
+      </div>
+      <div class="card metric-card">
+        <span class="card-label">HASIL UNTUNG / RUGI</span>
+        <h3 id="totalProfitLoss">Rp 0</h3>
+        <p class="card-desc" id="descProfitLoss">Floating P/L (%)</p>
+      </div>
+    </section>
+
+    <!-- GRAFIK PERTUMBUHAN MODAL -->
+    <section class="card chart-section" style="margin-bottom: 24px;">
+      <h2>Grafik Pertumbuhan Modal Saham ID</h2>
+      <div style="position: relative; height: 250px; width: 100%;">
+        <canvas id="growthChart"></canvas>
+      </div>
+    </section>
+
+    <!-- FORM INPUT PINTAR -->
+    <section class="card form-section" style="margin-bottom: 24px;">
+      <h2>Pencatatan Investasi Saham ID</h2>
+      
+      <!-- PILIHAN TIPE TRANSAKSI -->
+      <div style="display: flex; gap: 20px; margin-bottom: 16px; flex-wrap: wrap;">
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
+          <input type="radio" name="tipeTransaksi" value="setor" checked onchange="handleFormModeChange()"> 
+          <strong>+ Setor / Nabung Modal</strong>
+        </label>
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
+          <input type="radio" name="tipeTransaksi" value="update_nilai" onchange="handleFormModeChange()"> 
+          <strong>📈 Update Nilai Terkini (Valuasi)</strong>
+        </label>
+      </div>
+
+      <!-- MODE SELEKSI (SAHAM LAMA / BARU) -->
+      <div id="wrapperModeAset" style="display: flex; gap: 20px; margin-bottom: 16px; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px;">
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
+          <input type="radio" name="modeAset" value="lama" checked onchange="handleFormModeChange()"> 
+          <span>Nabung Saham yang Ada</span>
+        </label>
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
+          <input type="radio" name="modeAset" value="baru" onchange="handleFormModeChange()"> 
+          <span>Coba / Beli Saham Baru</span>
+        </label>
+      </div>
+
+      <form id="formInvestasi">
+        <input type="hidden" id="kategori" value="Saham_ID">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tanggal">Tanggal / Waktu</label>
+            <input type="date" id="tanggal" required>
+          </div>
+
+          <!-- DROPDOWN SAHAM DIMILIKI -->
+          <div class="form-group" id="groupSahamLama">
+            <label for="selectSahamLama">Pilih Saham Dimiliki</label>
+            <select id="selectSahamLama" onchange="autoFillSahamLama()">
+              <option value="">-- Pilih Aset Dimiliki --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- FIELD KODE DAN NAMA (OTOMATIS DI-HIDE/DISABLE SAAT UPDATE VALUASI / NABUNG LAMA) -->
+        <div class="form-row" id="rowKodeNama">
+          <div class="form-group">
+            <label for="kodeAset">Kode Saham</label>
+            <input type="text" id="kodeAset" placeholder="Contoh: BBCA" required>
+          </div>
+
+          <div class="form-group">
+            <label for="namaAset">Nama Emiten (opsional)</label>
+            <input type="text" id="namaAset" placeholder="Contoh: Bank Central Asia">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label id="labelNominal" for="nominal">Jumlah Modal Setoran (Rp)</label>
+            <input type="text" id="nominal" placeholder="Contoh: Rp 500.000" oninput="formatInputRupiah(this)" required>
+          </div>
+
+          <div class="form-group">
+            <label for="catatan">Catatan / Keterangan</label>
+            <input type="text" id="catatan" placeholder="Contoh: Setoran Bulan ke-3 / Update Harian">
+          </div>
+        </div>
+
+        <button type="submit" id="btnSubmit" class="btn-primary">Simpan Transaksi Saham ID</button>
+      </form>
+    </section>
+
+    <!-- MAIN GRID VIEW -->
+    <div class="main-grid">
+      <section class="card portfolio-section">
+        <h2>Daftar Saham Indonesia</h2>
+        <div id="portfolioList" class="portfolio-list">
+          <div class="empty-state">Memuat data Saham ID...</div>
+        </div>
+      </section>
+
+      <section class="card history-section">
+        <h2>Riwayat Transaksi</h2>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Kat</th>
+                <th>Kode</th>
+                <th>Modal / Valuasi</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="4" class="text-center">Memuat...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

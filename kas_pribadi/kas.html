@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buku Kas Pemasukan & Pengeluaran</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body data-page="Kas">
+
+  <div class="app-container">
+    <header class="main-header">
+      <h1>BUKU KAS PRIBADI</h1>
+      <p class="subtitle">Pencatatan Pemasukan, Pengeluaran & Sisa Arus Kas Harian</p>
+    </header>
+
+    <!-- NAVBAR NAVIGATION -->
+    <nav class="navbar" id="mainNavbar">
+      <a href="../index.html" class="nav-link">⬅ Kembali ke Investment Tracker</a>
+      <a href="kas.html" class="nav-link active">Buku Kas Utama</a>
+    </nav>
+
+    <!-- METRICS OVERVIEW KAS -->
+    <section class="overview-grid">
+      <div class="card metric-card hero-card">
+        <span class="card-label">SISA SALDO KAS</span>
+        <h2 id="totalSaldoKas">Rp 0</h2>
+        <p class="card-desc">Total Pemasukan - Pengeluaran</p>
+      </div>
+      <div class="card metric-card">
+        <span class="card-label">TOTAL PEMASUKAN</span>
+        <h3 id="totalPemasukan" style="color: #22c55e;">Rp 0</h3>
+        <p class="card-desc">Uang masuk / Gaji / Omzet</p>
+      </div>
+      <div class="card metric-card">
+        <span class="card-label">TOTAL PENGELUARAN</span>
+        <h3 id="totalPengeluaran" style="color: #ef4444;">Rp 0</h3>
+        <p class="card-desc">Uang keluar / Jajan / Tagihan</p>
+      </div>
+    </section>
+
+    <!-- GRAFIK ARUS KAS -->
+    <section class="card chart-section" style="margin-bottom: 24px;">
+      <h2>Grafik Arus Kas Harian</h2>
+      <div style="position: relative; height: 250px; width: 100%;">
+        <canvas id="kasChart"></canvas>
+      </div>
+    </section>
+
+    <!-- FORM INPUT KAS -->
+    <section class="card form-section" style="margin-bottom: 24px;">
+      <h2>Pencatatan Transaksi Kas</h2>
+      
+      <form id="formKas">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tanggal">Tanggal</label>
+            <input type="date" id="tanggal" required>
+          </div>
+
+          <div class="form-group">
+            <label for="jenis">Jenis Transaksi</label>
+            <select id="jenis" onchange="toggleKasFormMode()" required>
+              <option value="Pemasukan" selected>🟢 Pemasukan (Uang Masuk)</option>
+              <option value="Pengeluaran">🔴 Pengeluaran (Uang Keluar)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group" id="groupKategori" style="display: none;">
+            <label for="kategori">Kategori / Pos Pengeluaran</label>
+            <input type="text" id="kategori" placeholder="Contoh: Makanan, Transport, Tagihan">
+          </div>
+
+          <div class="form-group">
+            <label for="nominal">Jumlah Nominal (Rp)</label>
+            <input type="text" id="nominal" placeholder="Contoh: Rp 5.000.000" oninput="formatInputRupiah(this)" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="catatan">Catatan / Keterangan (opsional)</label>
+            <input type="text" id="catatan" placeholder="Contoh: Gaji Bulanan / Transfer Klien / Makan Siang">
+          </div>
+        </div>
+
+        <button type="submit" id="btnSubmit" class="btn-primary">Simpan Pemasukan Kas</button>
+      </form>
+    </section>
+
+    <!-- REKOMENDASI ALOKASI BUDGET -->
+    <section class="card" style="margin-bottom: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+        <div>
+          <h2 style="margin: 0; font-size: 1.1rem; color: #f8fafc;">💡 Rekomendasi Alokasi Gaji & Budgeting</h2>
+          <p style="font-size: 0.78rem; color: #94a3b8; margin-top: 2px;">Pilih metode manajemen keuangan untuk menghitung alokasi ideal</p>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn-budget-method active" id="btnMethod503020" onclick="setBudgetStrategy('503020')">⚖️ Normal (50/30/20)</button>
+          <button class="btn-budget-method" id="btnMethodMenengah" onclick="setBudgetStrategy('menengah')">🛡️ Menengah (65/15/20)</button>
+          <button class="btn-budget-method" id="btnMethodFrugal" onclick="setBudgetStrategy('frugal')">🔥 Frugal FIRE (35/5/60)</button>
+        </div>
+      </div>
+
+      <div id="budgetAllocationList" class="portfolio-list"></div>
+    </section>
+
+    <!-- RIWAYAT TABLE & FILTER BULAN + TOMBOL HAPUS ALL -->
+    <section class="card history-section">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+        <h2>Riwayat Arus Kas</h2>
+
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <!-- FILTER PER BULAN -->
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <label for="filterBulan" style="font-size: 0.8rem; color: #94a3b8; font-weight: 600;">📅 Periode:</label>
+            <select id="filterBulan" onchange="renderKasUI()" style="width: auto; padding: 6px 10px; font-size: 0.82rem;">
+              <option value="ALL">Semua Bulan</option>
+            </select>
+          </div>
+
+          <!-- TOMBOL HAPUS SEMUA DATA KAS -->
+          <button class="btn-delete-asset" onclick="deleteAllKasRecords()" style="padding: 6px 12px; font-size: 0.8rem; background: rgba(239, 68, 68, 0.15);">
+            🗑️ Hapus Semua Data
+          </button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Jenis</th>
+              <th>Kategori</th>
+              <th>Nominal</th>
+              <th>Catatan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="kasTableBody">
+            <tr><td colspan="6" class="text-center">Memuat data kas...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="kas.js"></script>
+</body>
+</html>

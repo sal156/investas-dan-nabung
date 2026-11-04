@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Global Dashboard - Investment Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="Global">
+
+  <div class="app-container">
+    <header class="main-header">
+      <h1>MY INVESTMENT TRACKER</h1>
+      <p class="subtitle">Personal Capital Management & Global Overview</p>
+    </header>
+
+    <!-- INPUT PENCARIAN MENU UNTUK LAYAR HP -->
+    <div class="search-nav-container">
+      <input type="text" class="nav-search-input" placeholder="🔍 Cari menu... (misal: Saham, Crypto, Nabung)" oninput="filterNavMenu(this)">
+    </div>
+
+    <!-- NAVBAR NAVIGATION -->
+    <nav class="navbar" id="mainNavbar">
+      <a href="index.html" class="nav-link active">Global Dashboard</a>
+      <a href="kas_pribadi/kas.html" class="nav-link" style="color:#38bdf8; font-weight:bold;">💵 Buku Kas (Masuk/Keluar)</a>
+      <a href="saham-id.html" class="nav-link">Saham ID</a>
+      <a href="saham-us.html" class="nav-link">Saham US</a>
+      <a href="crypto-bluechip.html" class="nav-link">Crypto Bluechip</a>
+      <a href="crypto-altcoin.html" class="nav-link">Crypto Altcoin</a>
+      <a href="nabung-biasa.html" class="nav-link">Nabung Biasa</a>
+      <a href="lainnya.html" class="nav-link">Lainnya</a>
+    </nav>
+
+    <!-- METRICS OVERVIEW GLOBAL -->
+    <section class="overview-grid">
+      <div class="card metric-card hero-card">
+        <span class="card-label">TOTAL MODAL GLOBAL</span>
+        <h2 id="globalTotalModal">Rp 0</h2>
+        <p class="card-desc">Akumulasi seluruh kategori</p>
+      </div>
+      <div class="card metric-card">
+        <span class="card-label">TOTAL ASET</span>
+        <h3 id="totalJumlahAset">0</h3>
+        <p class="card-desc">Instrumen aktif</p>
+      </div>
+      <div class="card metric-card">
+        <span class="card-label">TOTAL TRANSAKSI</span>
+        <h3 id="totalJumlahTransaksi">0</h3>
+        <p class="card-desc">Riwayat setoran</p>
+      </div>
+    </section>
+
+    <!-- GRAFIK PERTUMBUHAN MODAL GLOBAL -->
+    <section class="card chart-section" style="margin-bottom: 24px;">
+      <h2>Grafik Pertumbuhan Modal Global</h2>
+      <div style="position: relative; height: 260px; width: 100%;">
+        <canvas id="growthChart"></canvas>
+      </div>
+    </section>
+
+    <!-- RINGKASAN PORTOFOLIO PER KATEGORI & RIWAYAT -->
+    <div class="main-grid">
+      <section class="card portfolio-section">
+        <h2>Alokasi Modal per Kategori</h2>
+        <div id="portfolioList" class="portfolio-list">
+          <div class="empty-state">Memuat ringkasan kategori...</div>
+        </div>
+      </section>
+
+      <section class="card history-section">
+        <h2>Riwayat Transaksi Terbaru</h2>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Kat</th>
+                <th>Kode</th>
+                <th>Modal</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="4" class="text-center">Memuat...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
