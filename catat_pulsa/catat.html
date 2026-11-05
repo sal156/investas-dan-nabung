@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catatan Pulsa & Paket Data</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="Catatan_Pulsa">
+
+  <div class="app-container" style="max-width: 1200px; margin: 0 auto; padding: 20px;">
+    <header class="main-header" style="margin-bottom: 20px;">
+      <h1>CATATAN PULSA & PAKET DATA</h1>
+      <p class="subtitle">Kelola Pembelian Pulsa / Kuota 3 Nomor HP Pribadi</p>
+    </header>
+
+    <!-- NAVBAR NAVIGATION -->
+    <nav class="navbar" id="mainNavbar">
+      <a href="../index.html" class="nav-link">Global Dashboard</a>
+      <a href="../kas_pribadi/kas.html" class="nav-link" style="color:#38bdf8; font-weight:bold;">💵 Buku Kas</a>
+      <a href="../saham-id.html" class="nav-link">Saham ID</a>
+      <a href="../saham-us.html" class="nav-link">Saham US</a>
+      <a href="../crypto-bluechip.html" class="nav-link">Crypto Bluechip</a>
+      <a href="../crypto-altcoin.html" class="nav-link">Crypto Altcoin</a>
+      <a href="../nabung-biasa.html" class="nav-link">Nabung Biasa</a>
+      <a href="catat.html" class="nav-link active">📱 Catatan Pulsa</a>
+      <a href="../lainnya.html" class="nav-link">Lainnya</a>
+    </nav>
+
+    <!-- METRICS OVERVIEW -->
+    <section class="summary-cards">
+      <div class="card summary-card">
+        <h3>TOTAL PENGELUARAN PULSA</h3>
+        <h2 id="totalPulsaModal" class="summary-amount">Rp 0</h2>
+        <span class="summary-subtitle">Akumulasi pengeluaran pulsa</span>
+      </div>
+      <div class="card summary-card">
+        <h3>NOMOR HP TERDRAFT</h3>
+        <h2 id="totalNomorHp" class="summary-amount">0</h2>
+        <span class="summary-subtitle">Jumlah nomor HP aktif</span>
+      </div>
+      <div class="card summary-card">
+        <h3>TOTAL TRANSAKSI</h3>
+        <h2 id="totalTransaksiPulsa" class="summary-amount">0</h2>
+        <span class="summary-subtitle">Riwayat isi pulsa</span>
+      </div>
+    </section>
+
+    <!-- FORM INPUT PENCATATAN PULSA -->
+    <section class="card form-section" style="margin-bottom: 24px;">
+      <h2>Pencatatan Beli Pulsa / Paket Data</h2>
+
+      <div class="radio-group" style="margin-bottom: 16px;">
+        <label style="cursor: pointer;">
+          <input type="radio" name="modeAset" value="lama" checked onchange="handleFormModeChange()"> 
+          <span>Pilih Nomor HP yang Ada</span>
+        </label>
+        <label style="cursor: pointer;">
+          <input type="radio" name="modeAset" value="baru" onchange="handleFormModeChange()"> 
+          <span>Tambah Nomor HP Baru</span>
+        </label>
+      </div>
+
+      <form id="formPulsa">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tanggal">Tanggal Beli</label>
+            <input type="date" id="tanggal">
+          </div>
+
+          <div class="form-group" id="groupSahamLama">
+            <label for="selectNoHpLama">Pilih Nomor HP (opsional)</label>
+            <select id="selectNoHpLama" onchange="autoFillNoHp()">
+              <option value="">-- Pilih Nomor HP (opsional) --</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row" id="rowKodeNama" style="display: none;">
+          <div class="form-group">
+            <label for="kodeAset">Nomor HP Baru (opsional)</label>
+            <input type="text" id="kodeAset" placeholder="Contoh: 08123456789">
+          </div>
+
+          <div class="form-group">
+            <label for="namaAset">Operator / Provider (opsional)</label>
+            <input type="text" id="namaAset" placeholder="Contoh: Telkomsel / Indosat / XL">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="nominal">Harga Pulsa / Kuota (Rp) (opsional)</label>
+            <input type="text" id="nominal" placeholder="Contoh: Rp 50.000 (opsional)" oninput="formatInputRupiah(this)">
+          </div>
+
+          <div class="form-group">
+            <label for="catatan">Keterangan / Counter (opsional)</label>
+            <input type="text" id="catatan" placeholder="Contoh: Paket 50GB / Pulsa Regular">
+          </div>
+        </div>
+
+        <!-- TOMBOL UPLOAD GOOGLE FORM TERPISAH -->
+        <div class="form-row">
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label>Upload Bukti Gambar (opsional via Google Form)</label>
+            <button type="button" onclick="openGoogleForm()" class="btn-primary" style="background: #059669; margin-top: 4px;">
+              📁 Klik di sini untuk Upload Foto Bukti via Google Form
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="btnSubmit" class="btn-primary" style="margin-top:12px; width: 100%;">Simpan Catatan Pulsa ke Spreadsheet</button>
+      </form>
+    </section>
+
+    <!-- RIWAYAT TRANSAKSI -->
+    <div class="content-grid" style="margin-top: 24px;">
+      <section class="card">
+        <h2>Daftar Nomor HP & Total Pengeluaran</h2>
+        <div id="portfolioList" class="portfolio-list">
+          <div class="empty-state">Memuat data nomor...</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Riwayat Pembelian Pulsa</h2>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>TANGGAL</th>
+                <th>NOMOR HP</th>
+                <th>HARGA</th>
+                <th>KET</th>
+                <th>BUKTI SCAN</th>
+                <th>AKSI</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="6" class="text-center">Memuat...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <script src="catat.js"></script>
+</body>
+</html>
