@@ -12,7 +12,7 @@
   <div class="app-container" style="max-width: 1200px; margin: 0 auto; padding: 20px;">
     <header class="main-header" style="margin-bottom: 20px;">
       <h1>CATATAN PULSA & PAKET DATA</h1>
-      <p class="subtitle">Kelola Pembelian Pulsa / Kuota 3 Nomor HP Pribadi</p>
+      <p class="subtitle">Kelola Pembelian Pulsa / Kuota & Masa Aktif Nomor HP</p>
     </header>
 
     <!-- NAVBAR NAVIGATION -->
@@ -63,13 +63,22 @@
       </div>
 
       <form id="formPulsa">
+        <!-- BARIS 1: TANGGAL BELI & MASA BERLAKU SAMPAI -->
         <div class="form-row">
           <div class="form-group">
-            <label for="tanggal">Tanggal Beli</label>
+            <label for="tanggal">Tanggal Beli (Tgl/Bln/Thn)</label>
             <input type="date" id="tanggal">
           </div>
 
-          <div class="form-group" id="groupSahamLama">
+          <div class="form-group">
+            <label for="masaBerlaku">Berlaku Sampai (Tgl/Bln/Thn) (opsional)</label>
+            <input type="date" id="masaBerlaku">
+          </div>
+        </div>
+
+        <!-- BARIS 2: PILIH NOMOR HP YANG ADA -->
+        <div class="form-row" id="groupSahamLama">
+          <div class="form-group" style="grid-column: 1 / -1;">
             <label for="selectNoHpLama">Pilih Nomor HP (opsional)</label>
             <select id="selectNoHpLama" onchange="autoFillNoHp()">
               <option value="">-- Pilih Nomor HP (opsional) --</option>
@@ -77,6 +86,7 @@
           </div>
         </div>
 
+        <!-- BARIS 3: NOMOR HP BARU & OPERATOR -->
         <div class="form-row" id="rowKodeNama" style="display: none;">
           <div class="form-group">
             <label for="kodeAset">Nomor HP Baru (opsional)</label>
@@ -89,6 +99,7 @@
           </div>
         </div>
 
+        <!-- BARIS 4: HARGA & KETERANGAN -->
         <div class="form-row">
           <div class="form-group">
             <label for="nominal">Harga Pulsa / Kuota (Rp) (opsional)</label>
@@ -118,7 +129,7 @@
     <!-- RIWAYAT TRANSAKSI -->
     <div class="content-grid" style="margin-top: 24px;">
       <section class="card">
-        <h2>Daftar Nomor HP & Total Pengeluaran</h2>
+        <h2>Daftar Nomor HP & Masa Aktif Terakhir</h2>
         <div id="portfolioList" class="portfolio-list">
           <div class="empty-state">Memuat data nomor...</div>
         </div>
@@ -130,16 +141,17 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>TANGGAL</th>
+                <th>TGL BELI</th>
+                <th>BERLAKU S/D</th>
                 <th>NOMOR HP</th>
                 <th>HARGA</th>
                 <th>KET</th>
-                <th>BUKTI SCAN</th>
+                <th>BUKTI</th>
                 <th>AKSI</th>
               </tr>
             </thead>
             <tbody id="historyTableBody">
-              <tr><td colspan="6" class="text-center">Memuat...</td></tr>
+              <tr><td colspan="7" class="text-center">Memuat...</td></tr>
             </tbody>
           </table>
         </div>

@@ -26,17 +26,25 @@ function cleanRupiahToNumber(str) {
   return Number(String(str).replace(/[^0-9]/g, '')) || 0;
 }
 
-// Format pembersihan nomor HP agar 0 di depan selalu ada
 function sanitizeNoHp(no) {
   if (!no || no === 'undefined' || no === 'null' || no === '-') return "Umum";
   let strNo = String(no).trim();
   if (strNo === "Umum") return "Umum";
-  
-  // Jika diawali angka 8 (misal 8135...), tambahkan 0 di depan -> 08135...
   if (strNo.startsWith("8")) {
     strNo = "0" + strNo;
   }
   return strNo;
+}
+
+// Format Tanggal ke DD/MM/YYYY agar mudah dibaca (Tgl/Bln/Thn)
+function formatTanggalIndo(dateStr) {
+  if (!dateStr || dateStr === '-' || dateStr === 'undefined' || dateStr === 'null') return "-";
+  const clean = String(dateStr).split('T')[0];
+  const parts = clean.split('-');
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return clean;
 }
 
 const tglInput = document.getElementById('tanggal');
@@ -55,7 +63,7 @@ function handleFormModeChange() {
   const namaInput = document.getElementById('namaAset');
 
   if (mode === 'lama') {
-    if (groupLama) groupLama.style.display = 'block';
+    if (groupLama) groupLama.style.display = 'flex';
     if (rowKodeNama) rowKodeNama.style.display = 'none';
     autoFillNoHp();
   } else {
@@ -124,7 +132,7 @@ function renderPulsaUI() {
     if (document.getElementById('totalNomorHp')) document.getElementById('totalNomorHp').innerText = "0";
     if (document.getElementById('totalTransaksiPulsa')) document.getElementById('totalTransaksiPulsa').innerText = "0";
     listContainer.innerHTML = `<div class="empty-state">Belum ada catatan transaksi pulsa.</div>`;
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center">Belum ada data transaksi</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center">Belum ada data transaksi</td></tr>`;
     updateDropdownNoHp({});
     return;
   }
@@ -138,18 +146,26 @@ function renderPulsaUI() {
 
     totalPengeluaran += nominal;
     if (!noHpMap[noHp]) {
-      noHpMap[noHp] = { operator: item.operator || '-', totalSpent: 0 };
+      noHpMap[noHp] = { 
+        operator: item.operator || '-', 
+        totalSpent: 0,
+        lastExp: '-'
+      };
     }
     noHpMap[noHp].totalSpent += nominal;
+    if (item.masa_berlaku && item.masa_berlaku !== '-') {
+      noHpMap[noHp].lastExp = item.masa_berlaku;
+    }
   });
 
   if (document.getElementById('totalPulsaModal')) document.getElementById('totalPulsaModal').innerText = formatRupiah(totalPengeluaran);
   if (document.getElementById('totalNomorHp')) document.getElementById('totalNomorHp').innerText = Object.keys(noHpMap).length;
   if (document.getElementById('totalTransaksiPulsa')) document.getElementById('totalTransaksiPulsa').innerText = globalPulsaData.length;
 
-  // Render Left Box
+  // Render Left Box (Daftar Nomor HP & Masa Aktif Terakhir)
   listContainer.innerHTML = '';
   for (const [noHp, info] of Object.entries(noHpMap)) {
+    const expDisplay = info.lastExp !== '-' ? `Exp: ${formatTanggalIndo(info.lastExp)}` : 'Masa aktif belum diisi';
     const div = document.createElement('div');
     div.className = 'portfolio-item';
     div.style.flexDirection = 'column';
@@ -158,7 +174,7 @@ function renderPulsaUI() {
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div>
           <strong>${noHp}</strong>
-          <div style="font-size:0.75rem; color:#94a3b8;">${info.operator}</div>
+          <div style="font-size:0.75rem; color:#94a3b8;">${info.operator} • <span style="color:#fbbf24;">${expDisplay}</span></div>
         </div>
         <div style="text-align:right;">
           <div style="font-size:1rem; font-weight:bold; color:#38bdf8;">${formatRupiah(info.totalSpent)}</div>
@@ -173,7 +189,9 @@ function renderPulsaUI() {
   // Render Right Table
   tbody.innerHTML = '';
   [...globalPulsaData].reverse().forEach(item => {
-    const cleanDate = (item.tanggal && item.tanggal !== '-') ? String(item.tanggal).split('T')[0] : "-";
+    const rawDate = (item.tanggal && item.tanggal !== '-') ? String(item.tanggal).split('T')[0] : "-";
+    const displayTglBeli = formatTanggalIndo(rawDate);
+    const displayBerlaku = formatTanggalIndo(item.masa_berlaku);
     const cleanNo = sanitizeNoHp(item.nomor_hp);
     
     const formatImageLink = (buktiVal, labelText, colorHex) => {
@@ -181,18 +199,19 @@ function renderPulsaUI() {
       return `<a href="${buktiVal}" target="_blank" rel="noopener noreferrer" style="color:${colorHex}; font-weight:bold;">[${labelText}]</a>`;
     };
 
-    const img1Html = formatImageLink(item.bukti_1, 'Lihat 1', '#22c55e');
-    const img2Html = formatImageLink(item.bukti_2, 'Lihat 2', '#38bdf8');
+    const img1Html = formatImageLink(item.bukti_1, '1', '#22c55e');
+    const img2Html = formatImageLink(item.bukti_2, '2', '#38bdf8');
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${cleanDate}</td>
+      <td>${displayTglBeli}</td>
+      <td style="color:#fbbf24; font-weight:600;">${displayBerlaku}</td>
       <td><strong>${cleanNo}</strong></td>
       <td>${formatRupiah(item.nominal)}</td>
       <td>${item.catatan || '-'}</td>
       <td>${img1Html} ${img2Html}</td>
       <td>
-        <button class="btn-delete-asset" onclick="deletePulsaTransaction('${cleanDate}', '${cleanNo}', ${item.nominal})">
+        <button class="btn-delete-asset" onclick="deletePulsaTransaction('${rawDate}', '${cleanNo}', ${item.nominal})">
           Hapus
         </button>
       </td>
@@ -223,12 +242,14 @@ if (formEl) {
     const operator = document.getElementById('namaAset').value.trim();
     const catatan = document.getElementById('catatan').value.trim();
     const tanggal = document.getElementById('tanggal').value || new Date().toISOString().split('T')[0];
+    const masaBerlaku = document.getElementById('masaBerlaku').value || "-";
 
     btn.innerText = "Menyimpan ke Spreadsheet...";
 
     const payload = {
       action: "save",
       tanggal: tanggal,
+      masa_berlaku: masaBerlaku,
       nomor_hp: noHp,
       operator: operator || "-",
       nominal: nominal,
