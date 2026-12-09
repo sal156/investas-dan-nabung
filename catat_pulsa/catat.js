@@ -36,21 +36,54 @@ function sanitizeNoHp(no) {
   return strNo;
 }
 
-// Format Tanggal ke DD/MM/YYYY agar mudah dibaca (Tgl/Bln/Thn)
-function formatTanggalIndo(dateStr) {
-  if (!dateStr || dateStr === '-' || dateStr === 'undefined' || dateStr === 'null') return "-";
-  const clean = String(dateStr).split('T')[0];
-  const parts = clean.split('-');
-  if (parts.length === 3) {
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+// ==========================================
+// PARSER & FORMAT TANGGAL UMUM (DD/MM/YYYY)
+// ==========================================
+function parseToYMD(dateVal) {
+  if (!dateVal || dateVal === '-' || dateVal === 'undefined' || dateVal === 'null') return "";
+  const str = String(dateVal).trim();
+
+  // Jika sudah YYYY-MM-DD atau ISO string
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return str.substring(0, 10);
   }
-  return clean;
+
+  // Jika format string panjang dari Spreadsheet ("Mon Nov 09 2026 00:00:00 GMT...")
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return "";
 }
 
-const tglInput = document.getElementById('tanggal');
-if (tglInput) {
-  tglInput.value = new Date().toISOString().split('T')[0];
+function formatTanggalIndo(dateVal) {
+  const ymd = parseToYMD(dateVal);
+  if (!ymd) return "-";
+  const [y, m, d] = ymd.split('-');
+  return `${d}/${m}/${y}`; // Format umum: 09/11/2026
 }
+
+function getTodayYMD() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function setDefaultDates() {
+  const today = getTodayYMD();
+  const tglInput = document.getElementById('tanggal');
+  const expInput = document.getElementById('masaBerlaku');
+  if (tglInput) tglInput.value = today;
+  if (expInput) expInput.value = today;
+}
+
+// Jalankan pengisian otomatis tanggal & tahun saat pertama dibuka
+setDefaultDates();
 
 // ==========================================
 // 2. TOGGLE MODE FORM
@@ -165,7 +198,8 @@ function renderPulsaUI() {
   // Render Left Box (Daftar Nomor HP & Masa Aktif Terakhir)
   listContainer.innerHTML = '';
   for (const [noHp, info] of Object.entries(noHpMap)) {
-    const expDisplay = info.lastExp !== '-' ? `Exp: ${formatTanggalIndo(info.lastExp)}` : 'Masa aktif belum diisi';
+    const expFormatted = formatTanggalIndo(info.lastExp);
+    const expDisplay = expFormatted !== '-' ? `Exp: ${expFormatted}` : 'Masa aktif belum diisi';
     const div = document.createElement('div');
     div.className = 'portfolio-item';
     div.style.flexDirection = 'column';
@@ -189,8 +223,8 @@ function renderPulsaUI() {
   // Render Right Table
   tbody.innerHTML = '';
   [...globalPulsaData].reverse().forEach(item => {
-    const rawDate = (item.tanggal && item.tanggal !== '-') ? String(item.tanggal).split('T')[0] : "-";
-    const displayTglBeli = formatTanggalIndo(rawDate);
+    const ymdBeli = parseToYMD(item.tanggal) || "-";
+    const displayTglBeli = formatTanggalIndo(item.tanggal);
     const displayBerlaku = formatTanggalIndo(item.masa_berlaku);
     const cleanNo = sanitizeNoHp(item.nomor_hp);
     
@@ -204,14 +238,14 @@ function renderPulsaUI() {
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${displayTglBeli}</td>
-      <td style="color:#fbbf24; font-weight:600;">${displayBerlaku}</td>
+      <td style="white-space:nowrap;">${displayTglBeli}</td>
+      <td style="color:#fbbf24; font-weight:600; white-space:nowrap;">${displayBerlaku}</td>
       <td><strong>${cleanNo}</strong></td>
       <td>${formatRupiah(item.nominal)}</td>
       <td>${item.catatan || '-'}</td>
       <td>${img1Html} ${img2Html}</td>
       <td>
-        <button class="btn-delete-asset" onclick="deletePulsaTransaction('${rawDate}', '${cleanNo}', ${item.nominal})">
+        <button class="btn-delete-asset" onclick="deletePulsaTransaction('${ymdBeli}', '${cleanNo}', ${item.nominal})">
           Hapus
         </button>
       </td>
@@ -241,8 +275,8 @@ if (formEl) {
     const nominal = cleanRupiahToNumber(nominalRaw);
     const operator = document.getElementById('namaAset').value.trim();
     const catatan = document.getElementById('catatan').value.trim();
-    const tanggal = document.getElementById('tanggal').value || new Date().toISOString().split('T')[0];
-    const masaBerlaku = document.getElementById('masaBerlaku').value || "-";
+    const tanggal = document.getElementById('tanggal').value || getTodayYMD();
+    const masaBerlaku = document.getElementById('masaBerlaku').value || getTodayYMD();
 
     btn.innerText = "Menyimpan ke Spreadsheet...";
 
@@ -263,7 +297,7 @@ if (formEl) {
     renderPulsaUI();
 
     formEl.reset();
-    document.getElementById('tanggal').value = new Date().toISOString().split('T')[0];
+    setDefaultDates(); // Isi otomatis kembali kedua tanggal ke hari ini setelah simpan
     btn.innerText = "Tersimpan!";
     setTimeout(() => btn.innerText = originalText, 1500);
 
@@ -287,16 +321,16 @@ if (formEl) {
 async function deletePulsaTransaction(tanggal, nomor_hp, nominal) {
   const targetNoHp = sanitizeNoHp(nomor_hp);
   const targetNominal = Number(nominal) || 0;
-  const targetTgl = (tanggal && tanggal !== '-') ? String(tanggal).split('T')[0] : "";
+  const targetTgl = parseToYMD(tanggal);
 
   if (!confirm(`Hapus transaksi pulsa ${targetNoHp} sebesar ${formatRupiah(targetNominal)}?`)) return;
 
   const idx = globalPulsaData.findIndex(item => {
-    const itemTgl = item.tanggal ? String(item.tanggal).split('T')[0] : "";
+    const itemTgl = parseToYMD(item.tanggal);
     const itemNo = sanitizeNoHp(item.nomor_hp).toLowerCase();
     const itemNominal = Number(item.nominal || 0);
 
-    return (itemTgl === targetTgl || !targetTgl || itemTgl === "-") &&
+    return (itemTgl === targetTgl || !targetTgl || !itemTgl) &&
            (itemNo === String(targetNoHp).trim().toLowerCase()) &&
            (itemNominal === targetNominal);
   });
@@ -327,6 +361,7 @@ async function deletePulsaTransaction(tanggal, nomor_hp, nominal) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  setDefaultDates();
   handleFormModeChange();
 });
 
