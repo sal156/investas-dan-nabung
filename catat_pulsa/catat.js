@@ -43,18 +43,15 @@ function parseToYMD(dateVal) {
   if (!dateVal || dateVal === '-' || dateVal === 'undefined' || dateVal === 'null') return "";
   const str = String(dateVal).trim();
 
-  // Format YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
     return str.substring(0, 10);
   }
 
-  // Format DD/MM/YYYY
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
     const [d, m, y] = str.split('/');
     return `${y}-${m}-${d}`;
   }
 
-  // Format JavaScript Date String ("Mon Nov 09 2026...")
   const parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
     const y = parsed.getFullYear();
@@ -91,7 +88,28 @@ function setDefaultDates() {
 setDefaultDates();
 
 // ==========================================
-// 3. TOGGLE MODE FORM
+// 3. BACKUP TANGGAL PERMANEN (ANTI-HILANG SAAT REFRESH)
+// ==========================================
+function getDateBackupMap() {
+  try {
+    return JSON.parse(localStorage.getItem("PULSA_DATE_BACKUP") || "{}");
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveDateBackup(noHp, nominal, tanggal, masaBerlaku) {
+  const map = getDateBackupMap();
+  const key = `${sanitizeNoHp(noHp)}_${Number(nominal) || 0}`;
+  map[key] = {
+    tanggal: parseToYMD(tanggal) || getTodayYMD(),
+    masa_berlaku: parseToYMD(masaBerlaku) || getTodayYMD()
+  };
+  localStorage.setItem("PULSA_DATE_BACKUP", JSON.stringify(map));
+}
+
+// ==========================================
+// 4. TOGGLE MODE FORM
 // ==========================================
 function handleFormModeChange() {
   const mode = document.querySelector('input[name="modeAset"]:checked')?.value || 'lama';
@@ -134,15 +152,13 @@ function updateDropdownNoHp(noHpMap) {
 }
 
 // ==========================================
-// 4. LOAD & RENDER DATA (ANTI-TIMPA TANGGAL KOSONG)
+// 5. LOAD & RENDER DATA
 // ==========================================
 async function loadPulsaData() {
-  let localCache = [];
   const cached = localStorage.getItem("PULSA_CACHE");
   if (cached) {
     try { 
-      localCache = JSON.parse(cached);
-      globalPulsaData = localCache; 
+      globalPulsaData = JSON.parse(cached); 
       renderPulsaUI(); 
     } catch (e) {}
   }
@@ -152,19 +168,24 @@ async function loadPulsaData() {
     if (res.ok) {
       const serverData = await res.json();
       if (Array.isArray(serverData)) {
+        const backupMap = getDateBackupMap();
+
         const mergedData = serverData.map(sItem => {
           const sNo = sanitizeNoHp(sItem.nomor_hp);
           const sNom = Number(sItem.nominal) || 0;
-          
-          const matchLocal = localCache.find(lItem => 
-            sanitizeNoHp(lItem.nomor_hp) === sNo && 
-            (Number(lItem.nominal) || 0) === sNom
-          );
+          const key = `${sNo}_${sNom}`;
+
+          const rawServerTgl = sItem.tanggal || sItem.tgl_beli || sItem.Timestamp || "";
+          const rawServerExp = sItem.masa_berlaku || sItem.berlaku_sampai || "";
+
+          const validServerTgl = parseToYMD(rawServerTgl);
+          const validServerExp = parseToYMD(rawServerExp);
 
           return {
             ...sItem,
-            tanggal: (sItem.tanggal && sItem.tanggal !== '-') ? sItem.tanggal : (matchLocal?.tanggal || '-'),
-            masa_berlaku: (sItem.masa_berlaku && sItem.masa_berlaku !== '-') ? sItem.masa_berlaku : (matchLocal?.masa_berlaku || '-')
+            nomor_hp: sNo,
+            tanggal: validServerTgl || backupMap[key]?.tanggal || "-",
+            masa_berlaku: validServerExp || backupMap[key]?.masa_berlaku || "-"
           };
         });
 
@@ -209,7 +230,7 @@ function renderPulsaUI() {
       };
     }
     noHpMap[noHp].totalSpent += nominal;
-    if (item.masa_berlaku && item.masa_berlaku !== '-') {
+    if (parseToYMD(item.masa_berlaku)) {
       noHpMap[noHp].lastExp = item.masa_berlaku;
     }
   });
@@ -218,7 +239,7 @@ function renderPulsaUI() {
   if (document.getElementById('totalNomorHp')) document.getElementById('totalNomorHp').innerText = Object.keys(noHpMap).length;
   if (document.getElementById('totalTransaksiPulsa')) document.getElementById('totalTransaksiPulsa').innerText = globalPulsaData.length;
 
-  // Render Left Box (Daftar Nomor HP & Masa Aktif Terakhir)
+  // Render Left Box
   listContainer.innerHTML = '';
   for (const [noHp, info] of Object.entries(noHpMap)) {
     const expFormatted = formatTanggalIndo(info.lastExp);
@@ -278,7 +299,7 @@ function renderPulsaUI() {
 }
 
 // ==========================================
-// 5. SUBMIT FORM
+// 6. SUBMIT FORM
 // ==========================================
 const formEl = document.getElementById('formPulsa');
 if (formEl) {
@@ -300,6 +321,9 @@ if (formEl) {
     const catatan = document.getElementById('catatan').value.trim();
     const tanggal = document.getElementById('tanggal').value || getTodayYMD();
     const masaBerlaku = document.getElementById('masaBerlaku').value || getTodayYMD();
+
+    // Simpan ke backup permanen browser agar tidak pernah hilang saat refresh
+    saveDateBackup(noHp, nominal, tanggal, masaBerlaku);
 
     btn.innerText = "Menyimpan ke Spreadsheet...";
 
@@ -331,7 +355,7 @@ if (formEl) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      setTimeout(() => loadPulsaData(), 1500);
+      setTimeout(() => loadPulsaData(), 2000);
     } catch (err) {
       console.error(err);
     }
@@ -339,7 +363,7 @@ if (formEl) {
 }
 
 // ==========================================
-// 6. HAPUS TRANSAKSI
+// 7. HAPUS TRANSAKSI
 // ==========================================
 async function deletePulsaTransaction(tanggal, nomor_hp, nominal) {
   const targetNoHp = sanitizeNoHp(nomor_hp);
@@ -383,9 +407,6 @@ async function deletePulsaTransaction(tanggal, nomor_hp, nominal) {
   }
 }
 
-// ==========================================
-// 7. INISIALISASI HALAMAN
-// ==========================================
 document.addEventListener('DOMContentLoaded', () => {
   setDefaultDates();
   handleFormModeChange();
