@@ -37,18 +37,24 @@ function sanitizeNoHp(no) {
 }
 
 // ==========================================
-// PARSER & FORMAT TANGGAL UMUM (DD/MM/YYYY)
+// 2. PARSER & FORMAT TANGGAL UMUM (DD/MM/YYYY)
 // ==========================================
 function parseToYMD(dateVal) {
   if (!dateVal || dateVal === '-' || dateVal === 'undefined' || dateVal === 'null') return "";
   const str = String(dateVal).trim();
 
-  // Jika sudah YYYY-MM-DD atau ISO string
+  // Format YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
     return str.substring(0, 10);
   }
 
-  // Jika format string panjang dari Spreadsheet ("Mon Nov 09 2026 00:00:00 GMT...")
+  // Format DD/MM/YYYY
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+    const [d, m, y] = str.split('/');
+    return `${y}-${m}-${d}`;
+  }
+
+  // Format JavaScript Date String ("Mon Nov 09 2026...")
   const parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
     const y = parsed.getFullYear();
@@ -63,7 +69,7 @@ function formatTanggalIndo(dateVal) {
   const ymd = parseToYMD(dateVal);
   if (!ymd) return "-";
   const [y, m, d] = ymd.split('-');
-  return `${d}/${m}/${y}`; // Format umum: 09/11/2026
+  return `${d}/${m}/${y}`;
 }
 
 function getTodayYMD() {
@@ -82,11 +88,10 @@ function setDefaultDates() {
   if (expInput) expInput.value = today;
 }
 
-// Jalankan pengisian otomatis tanggal & tahun saat pertama dibuka
 setDefaultDates();
 
 // ==========================================
-// 2. TOGGLE MODE FORM
+// 3. TOGGLE MODE FORM
 // ==========================================
 function handleFormModeChange() {
   const mode = document.querySelector('input[name="modeAset"]:checked')?.value || 'lama';
@@ -129,13 +134,15 @@ function updateDropdownNoHp(noHpMap) {
 }
 
 // ==========================================
-// 3. LOAD & RENDER DATA
+// 4. LOAD & RENDER DATA (ANTI-TIMPA TANGGAL KOSONG)
 // ==========================================
 async function loadPulsaData() {
+  let localCache = [];
   const cached = localStorage.getItem("PULSA_CACHE");
   if (cached) {
     try { 
-      globalPulsaData = JSON.parse(cached); 
+      localCache = JSON.parse(cached);
+      globalPulsaData = localCache; 
       renderPulsaUI(); 
     } catch (e) {}
   }
@@ -143,10 +150,26 @@ async function loadPulsaData() {
   try {
     const res = await fetch(PULSA_SCRIPT_URL);
     if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        globalPulsaData = data;
-        localStorage.setItem("PULSA_CACHE", JSON.stringify(data));
+      const serverData = await res.json();
+      if (Array.isArray(serverData)) {
+        const mergedData = serverData.map(sItem => {
+          const sNo = sanitizeNoHp(sItem.nomor_hp);
+          const sNom = Number(sItem.nominal) || 0;
+          
+          const matchLocal = localCache.find(lItem => 
+            sanitizeNoHp(lItem.nomor_hp) === sNo && 
+            (Number(lItem.nominal) || 0) === sNom
+          );
+
+          return {
+            ...sItem,
+            tanggal: (sItem.tanggal && sItem.tanggal !== '-') ? sItem.tanggal : (matchLocal?.tanggal || '-'),
+            masa_berlaku: (sItem.masa_berlaku && sItem.masa_berlaku !== '-') ? sItem.masa_berlaku : (matchLocal?.masa_berlaku || '-')
+          };
+        });
+
+        globalPulsaData = mergedData;
+        localStorage.setItem("PULSA_CACHE", JSON.stringify(mergedData));
         renderPulsaUI();
       }
     }
@@ -255,7 +278,7 @@ function renderPulsaUI() {
 }
 
 // ==========================================
-// 4. SUBMIT FORM
+// 5. SUBMIT FORM
 // ==========================================
 const formEl = document.getElementById('formPulsa');
 if (formEl) {
@@ -297,7 +320,7 @@ if (formEl) {
     renderPulsaUI();
 
     formEl.reset();
-    setDefaultDates(); // Isi otomatis kembali kedua tanggal ke hari ini setelah simpan
+    setDefaultDates();
     btn.innerText = "Tersimpan!";
     setTimeout(() => btn.innerText = originalText, 1500);
 
@@ -316,7 +339,7 @@ if (formEl) {
 }
 
 // ==========================================
-// 5. HAPUS TRANSAKSI
+// 6. HAPUS TRANSAKSI
 // ==========================================
 async function deletePulsaTransaction(tanggal, nomor_hp, nominal) {
   const targetNoHp = sanitizeNoHp(nomor_hp);
@@ -360,6 +383,9 @@ async function deletePulsaTransaction(tanggal, nomor_hp, nominal) {
   }
 }
 
+// ==========================================
+// 7. INISIALISASI HALAMAN
+// ==========================================
 document.addEventListener('DOMContentLoaded', () => {
   setDefaultDates();
   handleFormModeChange();
